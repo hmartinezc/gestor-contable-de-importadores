@@ -1,0 +1,5 @@
+{
+  "name": "Gestor Contable de Importadores",
+  "description": "Sistema para gestión de datos contables de importadores, incluyendo NIT y correos de facturación.",
+  "requestFramePermissions": []
+}

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<!--
+=============================================================
+EJEMPLO DE INTEGRACIÓN CON ASP.NET RAZOR PAGE
+=============================================================
+
+Este archivo muestra cómo integrar el Widget de Gestión Contable
+en una página ASP.NET Razor con Vue.js para el manejo de datos.
+
+PASOS PARA USAR:
+1. Copiar el archivo dist/importer-accounting-widget.js a tu proyecto
+   Ejemplo: wwwroot/js/importer-accounting-widget.js
+
+2. En tu _Layout.cshtml o página específica, agregar:
+   <script src="~/js/importer-accounting-widget.js"></script>
+
+3. Agregar el componente donde lo necesites:
+   <importer-accounting-widget id="widgetContable"></importer-accounting-widget>
+
+4. Manejar eventos y datos desde tu código JavaScript/Vue
+=============================================================
+-->
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mi Página ASP.NET - Ejemplo de Integración</title>
+    
+    <!-- Vue 3 CDN (o tu versión de Vue) -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    
+    <!-- EL WIDGET COMPILADO - Un solo archivo JS -->
+    <script src="./dist-embed/importer-accounting-widget.js"></script>
+    
+    <!-- TUS ESTILOS EXISTENTES (el widget está aislado, no interfiere) -->
+    <style>
+        /* Estos estilos NO afectarán al widget */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: Arial, sans-serif; 
+            background: #f5f5f5; 
+            padding: 2rem;
+        }
+        .my-header { 
+            background: #2c3e50; 
+            color: white; 
+            padding: 1rem 2rem;
+            margin-bottom: 2rem;
+            border-radius: 8px;
+        }
+        .my-button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .my-button:hover { background: #2980b9; }
+        
+        .status-card {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .success { border-left: 4px solid #27ae60; }
+        .info { border-left: 4px solid #3498db; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Tu header existente -->
+        <header class="my-header">
+            <h1>Sistema de Gestión - Mi Empresa</h1>
+        </header>
+
+        <!-- Área de contenido -->
+        <main>
+            <h2>Gestión de Clientes</h2>
+            <p style="margin: 1rem 0; color: #666;">
+                Haga clic en el botón para abrir el gestor contable de importadores.
+            </p>
+
+            <!-- Botón para abrir el widget -->
+            <button class="my-button" @click="abrirWidgetContable" :disabled="cargando">
+                {{ cargando ? 'Cargando...' : '📋 Abrir Gestor Contable' }}
+            </button>
+
+            <!-- Estado de la última operación -->
+            <div v-if="ultimaOperacion" class="status-card success">
+                <strong>✅ Última operación:</strong>
+                <p>{{ ultimaOperacion.mensaje }}</p>
+                <small>{{ ultimaOperacion.fecha }}</small>
+            </div>
+
+            <div v-if="mensajeInfo" class="status-card info">
+                <strong>ℹ️ Info:</strong>
+                <p>{{ mensajeInfo }}</p>
+            </div>
+        </main>
+
+        <!-- 
+            EL WEB COMPONENT 
+            Está completamente aislado, puedes ponerlo en cualquier parte del DOM
+        -->
+        <importer-accounting-widget 
+            ref="widgetContable"
+            id="widget-contable">
+        </importer-accounting-widget>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                // Referencias
+                const widgetContable = ref(null);
+                const cargando = ref(false);
+                const ultimaOperacion = ref(null);
+                const mensajeInfo = ref('');
+
+                // Datos de importadores (normalmente vendrían de tu API)
+                const importadores = ref([]);
+
+                // Función para cargar datos desde tu API ASP.NET
+                async function cargarImportadores() {
+                    cargando.value = true;
+                    try {
+                        // EJEMPLO: Llamada a tu API ASP.NET
+                        // const response = await fetch('/api/importadores');
+                        // importadores.value = await response.json();
+                        
+                        // DATOS DE PRUEBA (reemplazar con tu API real)
+                        await new Promise(resolve => setTimeout(resolve, 500)); // Simular latencia
+                        importadores.value = [
+                            {
+                                id: 'IMP-001',
+                                code: 'CLT-1000',
+                                identificationNumber: '900.123.456-7',
+                                name: 'Importadora ABC S.A.S',
+                                address: 'Calle 50 # 10-20, Bogotá',
+                                billingIdentificationNumber: '900.123.456-7',
+                                accountingEmails: [
+                                    { id: 'e1', email: 'contabilidad@abc.com' },
+                                    { id: 'e2', email: 'facturacion@abc.com' }
+                                ],
+                                isBlocked: false
+                            },
+                            {
+                                id: 'IMP-002',
+                                code: 'CLT-1001',
+                                identificationNumber: '800.987.654-3',
+                                name: 'Comercializadora XYZ Ltda',
+                                address: 'Carrera 15 # 80-30, Medellín',
+                                billingIdentificationNumber: '800.987.654-3',
+                                accountingEmails: [],
+                                isBlocked: false
+                            },
+                            {
+                                id: 'IMP-003',
+                                code: 'CLT-1002',
+                                identificationNumber: '901.555.888-1',
+                                name: 'Distribuidora Nacional S.A',
+                                address: 'Avenida 6N # 25-12, Cali',
+                                billingIdentificationNumber: '901.555.888-1',
+                                accountingEmails: [
+                                    { id: 'e3', email: 'facturas@distnacional.co' }
+                                ],
+                                isBlocked: true
+                            }
+                        ];
+                        
+                        mensajeInfo.value = `Se cargaron ${importadores.value.length} importadores`;
+                        setTimeout(() => mensajeInfo.value = '', 3000);
+                        
+                    } catch (error) {
+                        console.error('Error cargando importadores:', error);
+                        mensajeInfo.value = 'Error al cargar los importadores';
+                    } finally {
+                        cargando.value = false;
+                    }
+                }
+
+                // Abrir el widget
+                async function abrirWidgetContable() {
+                    // Cargar datos frescos antes de abrir
+                    await cargarImportadores();
+                    
+                    // Obtener referencia al web component
+                    const widget = widgetContable.value;
+                    if (widget) {
+                        // Pasar los datos y abrir usando openWithItems()
+                        widget.openWithItems(importadores.value);
+                    }
+                }
+
+                // Guardar cambios en tu API
+                async function guardarImportador(importador) {
+                    try {
+                        // EJEMPLO: Enviar a tu API ASP.NET
+                        // await fetch('/api/importadores/' + importador.id, {
+                        //     method: 'PUT',
+                        //     headers: { 'Content-Type': 'application/json' },
+                        //     body: JSON.stringify(importador)
+                        // });
+                        
+                        console.log('Guardando en API:', importador);
+                        
+                        // Simular guardado
+                        await new Promise(resolve => setTimeout(resolve, 300));
+                        
+                        ultimaOperacion.value = {
+                            mensaje: `Importador "${importador.name}" actualizado correctamente`,
+                            fecha: new Date().toLocaleString()
+                        };
+                        
+                    } catch (error) {
+                        console.error('Error guardando:', error);
+                        ultimaOperacion.value = {
+                            mensaje: 'Error al guardar: ' + error.message,
+                            fecha: new Date().toLocaleString()
+                        };
+                    }
+                }
+
+                // Configurar listeners cuando el componente se monta
+                onMounted(() => {
+                    const widget = document.getElementById('widget-contable');
+                    
+                    if (widget) {
+                        // EVENTO: Cuando se guarda un importador (widget-result)
+                        widget.addEventListener('widget-result', (event) => {
+                            console.log('Importador guardado:', event.detail);
+                            guardarImportador(event.detail);
+                        });
+
+                        // EVENTO: Cuando se abre el widget (widget-opened)
+                        widget.addEventListener('widget-opened', (event) => {
+                            console.log('Widget abierto con', event.detail.count, 'importadores');
+                        });
+
+                        // EVENTO: Cuando se cierra el widget (widget-closed)
+                        widget.addEventListener('widget-closed', () => {
+                            console.log('Widget cerrado');
+                        });
+                    }
+                });
+
+                return {
+                    widgetContable,
+                    cargando,
+                    ultimaOperacion,
+                    mensajeInfo,
+                    abrirWidgetContable
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

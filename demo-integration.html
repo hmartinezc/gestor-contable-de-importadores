@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo - Importer Accounting Widget</title>
+  
+  <!-- 
+    DEMO DE INTEGRACIÓN
+    
+    Este archivo simula un sitio host con estilos agresivos
+    para demostrar que el widget funciona aislado.
+    
+    INSTRUCCIONES:
+    1. npm run build:embed
+    2. Abrir este archivo en el navegador
+    3. Probar los botones de control
+  -->
+  
+  <!-- ESTILOS AGRESIVOS DEL HOST (para probar aislamiento) -->
+  <style>
+    /* Reset agresivo del host */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    /* Estilos que normalmente romperían un widget */
+    body {
+      font-family: 'Times New Roman', serif !important;
+      font-size: 18px !important;
+      line-height: 2 !important;
+      color: green !important;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      padding: 2rem;
+    }
+    
+    /* z-index alto para probar que el modal quede encima */
+    .host-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 1rem;
+      background: rgba(255, 0, 0, 0.9);
+      color: white;
+      z-index: 999999;
+      text-align: center;
+      font-weight: bold;
+    }
+    
+    /* Botones del host */
+    button {
+      all: unset;
+      display: inline-block;
+      padding: 12px 24px;
+      margin: 8px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: system-ui, sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+    }
+    
+    button:active {
+      transform: translateY(0);
+    }
+    
+    button.danger {
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    }
+    
+    button.success {
+      background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    }
+    
+    /* Contenedor principal */
+    .demo-container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2rem;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      backdrop-filter: blur(10px);
+    }
+    
+    h1 {
+      color: white !important;
+      font-family: system-ui, sans-serif !important;
+      margin-bottom: 1rem;
+    }
+    
+    p {
+      color: rgba(255, 255, 255, 0.8) !important;
+      font-family: system-ui, sans-serif !important;
+      margin-bottom: 1.5rem;
+    }
+    
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 2rem;
+    }
+    
+    .log-container {
+      background: rgba(0, 0, 0, 0.5);
+      border-radius: 8px;
+      padding: 1rem;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    
+    .log-container h3 {
+      color: white !important;
+      font-family: system-ui, sans-serif !important;
+      margin-bottom: 0.5rem;
+      font-size: 14px;
+    }
+    
+    .log-entry {
+      font-family: 'Fira Code', monospace;
+      font-size: 12px;
+      color: #4ade80;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .log-entry.error {
+      color: #f87171;
+    }
+    
+    .log-entry.info {
+      color: #60a5fa;
+    }
+  </style>
+</head>
+<body>
+  <!-- Overlay del host para probar z-index -->
+  <div class="host-overlay">
+    ⚠️ Este overlay tiene z-index: 999999 - El modal del widget debe aparecer ENCIMA
+  </div>
+
+  <div class="demo-container" style="margin-top: 80px;">
+    <h1>🔌 Demo: Importer Accounting Widget</h1>
+    <p>
+      Este demo muestra el widget embebible funcionando de forma aislada.
+      Los estilos del host (fondo oscuro, fuente serif verde) NO afectan al widget.
+    </p>
+    
+    <!-- WIDGET EMBEBIDO -->
+    <importer-accounting-widget id="widget"></importer-accounting-widget>
+    
+    <!-- CONTROLES -->
+    <div class="controls">
+      <button onclick="openDemo()">
+        📋 Abrir (Demo)
+      </button>
+      <button class="success" onclick="openWithCustomData()">
+        📊 Abrir con Datos
+      </button>
+      <button onclick="openWithCallback()">
+        🔔 Abrir con Callback
+      </button>
+      <button class="danger" onclick="closeWidget()">
+        ✖️ Cerrar
+      </button>
+      <button onclick="checkStatus()">
+        ❓ Estado
+      </button>
+    </div>
+    
+    <!-- LOG DE EVENTOS -->
+    <div class="log-container">
+      <h3>📝 Log de Eventos</h3>
+      <div id="eventLog">
+        <div class="log-entry info">[Sistema] Demo inicializado</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CARGAR WIDGET -->
+  <script src="./dist-embed/importer-accounting-widget.js"></script>
+  
+  <script>
+    // Referencias
+    const widget = document.getElementById('widget');
+    const logContainer = document.getElementById('eventLog');
+    
+    // Función para agregar logs
+    function addLog(message, type = '') {
+      const entry = document.createElement('div');
+      entry.className = 'log-entry ' + type;
+      entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      logContainer.insertBefore(entry, logContainer.firstChild);
+    }
+    
+    // Escuchar eventos del widget
+    widget.addEventListener('widget-opened', (e) => {
+      addLog(`Widget abierto - ${e.detail.count} importadores`, 'info');
+    });
+    
+    widget.addEventListener('widget-closed', (e) => {
+      addLog('Widget cerrado', 'info');
+    });
+    
+    widget.addEventListener('widget-result', (e) => {
+      const importer = e.detail;
+      addLog(`Guardado: ${importer.name} (${importer.accountingEmails.length} emails)`, 'info');
+      console.log('Resultado completo:', importer);
+    });
+    
+    // Funciones de control
+    function openDemo() {
+      widget.open();
+      addLog('Llamado: widget.open()');
+    }
+    
+    function openWithCustomData() {
+      const customImporters = [
+        {
+          id: 'custom-1',
+          code: 'CUST-001',
+          identificationNumber: '123456789-0',
+          name: 'Mi Empresa Personalizada',
+          address: 'Dirección de prueba',
+          billingIdentificationNumber: '',
+          accountingEmails: [
+            { id: 'c1', email: 'custom@empresa.com' }
+          ],
+          isBlocked: false
+        },
+        {
+          id: 'custom-2',
+          code: 'CUST-002',
+          identificationNumber: '987654321-0',
+          name: 'Segunda Empresa',
+          address: 'Otra dirección',
+          billingIdentificationNumber: '987654321-0',
+          accountingEmails: [],
+          isBlocked: true
+        }
+      ];
+      
+      widget.openWithData({ importers: customImporters });
+      addLog('Llamado: widget.openWithData() con 2 importadores custom');
+    }
+    
+    function openWithCallback() {
+      widget.openWithData({
+        onResult: (importer) => {
+          addLog(`Callback ejecutado para: ${importer.name}`, 'info');
+          alert('¡Callback recibido!\n\nImportador: ' + importer.name);
+        }
+      });
+      addLog('Llamado: widget.openWithData() con callback');
+    }
+    
+    function closeWidget() {
+      widget.close();
+      addLog('Llamado: widget.close()');
+    }
+    
+    function checkStatus() {
+      const status = widget.isOpen();
+      addLog(`Estado: ${status ? 'ABIERTO' : 'CERRADO'}`, status ? 'info' : '');
+    }
+    
+    // Log inicial
+    addLog('Widget registrado y listo');
+  </script>
+</body>
+</html>
