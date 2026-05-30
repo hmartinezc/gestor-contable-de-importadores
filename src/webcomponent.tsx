@@ -93,9 +93,10 @@ function getDemoImporters(): Importer[] {
       name: 'Importadora Demo S.A.S.',
       address: 'Calle 100 #15-20, Bogotá',
       billingIdentificationNumber: '',
+      notificacaionstyleoption: 1,
       accountingEmails: [
-        { id: 'e1', email: 'contabilidad@demo.com' },
-        { id: 'e2', email: 'facturas@demo.com' }
+        { id: 'e1', email: 'contabilidad@demo.com', isActive: true },
+        { id: 'e2', email: 'facturas@demo.com', isActive: true }
       ],
       isBlocked: false
     },
@@ -106,6 +107,7 @@ function getDemoImporters(): Importer[] {
       name: 'Comercializadora Global Ltda.',
       address: 'Av. El Dorado #68-51, Bogotá',
       billingIdentificationNumber: '800987654-2',
+      notificacaionstyleoption: 2,
       accountingEmails: [],
       isBlocked: true
     },
@@ -116,8 +118,9 @@ function getDemoImporters(): Importer[] {
       name: 'Trading International Corp.',
       address: 'Zona Franca de Barranquilla',
       billingIdentificationNumber: '',
+      notificacaionstyleoption: 3,
       accountingEmails: [
-        { id: 'e3', email: 'accounting@trading.com' }
+        { id: 'e3', email: 'accounting@trading.com', isActive: true }
       ],
       isBlocked: false
     }
@@ -129,6 +132,25 @@ function getDemoImporters(): Importer[] {
 // ============================================
 
 const PORTAL_ID = 'importer-accounting-widget-portal';
+
+function normalizeNotificacaionstyleoption(value: unknown): 1 | 2 | 3 {
+  return value === 2 || value === 3 ? value : 1;
+}
+
+function normalizeImporter(importer: Importer): Importer {
+  return {
+    ...importer,
+    notificacaionstyleoption: normalizeNotificacaionstyleoption(importer.notificacaionstyleoption),
+    accountingEmails: (importer.accountingEmails || []).map(e => ({
+      ...e,
+      isActive: e.isActive !== undefined ? e.isActive : true,
+    })),
+  };
+}
+
+function normalizeImporters(importers: Importer[]): Importer[] {
+  return (importers || []).map(normalizeImporter);
+}
 
 // ============================================
 // CUSTOM ELEMENT
@@ -277,7 +299,7 @@ class ImporterAccountingWidgetElement extends HTMLElement {
    * Abre el widget con datos demo
    */
   public open(): void {
-    this.importers = getDemoImporters();
+    this.importers = normalizeImporters(getDemoImporters());
     this.isVisible = true;
     this.onResultCallback = null;
     this.renderApp();
@@ -289,7 +311,7 @@ class ImporterAccountingWidgetElement extends HTMLElement {
    * @param data - Datos opcionales: { importers?, onResult? }
    */
   public openWithData(data?: WidgetInputData): void {
-    this.importers = data?.importers || getDemoImporters();
+    this.importers = normalizeImporters(data?.importers || getDemoImporters());
     this.isVisible = true;
     this.onResultCallback = data?.onResult || null;
     this.renderApp();
@@ -301,7 +323,7 @@ class ImporterAccountingWidgetElement extends HTMLElement {
    * @param importers - Array de importadores
    */
   public openWithItems(importers: Importer[]): void {
-    this.importers = importers || [];
+    this.importers = normalizeImporters(importers || []);
     this.isVisible = true;
     this.onResultCallback = null;
     this.renderApp();
@@ -376,19 +398,21 @@ class ImporterAccountingWidgetElement extends HTMLElement {
   }
 
   private handleSave(updatedImporter: Importer): void {
+    const normalizedImporter = normalizeImporter(updatedImporter);
+
     // Actualizar en la lista local
     this.importers = this.importers.map(imp =>
-      imp.id === updatedImporter.id ? updatedImporter : imp
+      imp.id === normalizedImporter.id ? normalizedImporter : imp
     );
     this.renderApp();
 
     // Llamar callback si existe
     if (this.onResultCallback) {
-      this.onResultCallback(updatedImporter);
+      this.onResultCallback(normalizedImporter);
     }
 
     // Siempre disparar evento
-    this.dispatchResultEvent(updatedImporter);
+    this.dispatchResultEvent(normalizedImporter);
   }
 }
 
@@ -479,4 +503,4 @@ window.ImporterAccountingWidget = {
 
 // Exportar tipos para uso externo
 export { ImporterAccountingWidgetElement };
-export type { Importer, AccountingEmail, WidgetOpenOptions };
+export type { Importer, AccountingEmail };

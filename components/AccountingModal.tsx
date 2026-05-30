@@ -1,27 +1,69 @@
 import React, { useState, useEffect } from 'react';
 import { Importer, AccountingEmail } from '../types';
-import { X, Plus, Trash2, Save, Building2, User, Hash, FileText, CreditCard } from 'lucide-react';
+import { X, Plus, Trash2, Save, Building2, User, Hash, FileText, CreditCard, ToggleLeft, ToggleRight, ChevronDown, Search } from 'lucide-react';
 
 interface AccountingModalProps {
   isOpen: boolean;
   onClose: () => void;
   importer: Importer | null;
+  allImporters: Importer[];
   onSave: (updatedImporter: Importer) => void;
 }
 
-const AccountingModal: React.FC<AccountingModalProps> = ({ isOpen, onClose, importer, onSave }) => {
+const normalizeNotificacaionstyleoption = (value: unknown): 1 | 2 | 3 => {
+  return value === 2 || value === 3 ? value : 1;
+};
+
+const withNotificationStyleDefault = (importer: Importer): Importer => ({
+  ...importer,
+  notificacaionstyleoption: normalizeNotificacaionstyleoption(importer.notificacaionstyleoption),
+});
+
+const AccountingModal: React.FC<AccountingModalProps> = ({ isOpen, onClose, importer, allImporters, onSave }) => {
   const [formData, setFormData] = useState<Importer | null>(null);
   const [newEmail, setNewEmail] = useState('');
+  const [billToSearch, setBillToSearch] = useState('');
+  const [isBillToOpen, setIsBillToOpen] = useState(false);
 
   // Reset state when modal opens with a new importer
   useEffect(() => {
     if (isOpen && importer) {
-      setFormData(JSON.parse(JSON.stringify(importer))); // Deep copy
+      setFormData(withNotificationStyleDefault(JSON.parse(JSON.stringify(importer)))); // Deep copy
       setNewEmail('');
+      setBillToSearch('');
+      setIsBillToOpen(false);
     }
   }, [isOpen, importer]);
 
   if (!isOpen || !formData) return null;
+
+  // Bill To logic
+  const selectedBillTo = (() => {
+    if (!formData.billToImporterId || formData.billToImporterId === formData.id) return null;
+    return allImporters.find(i => i.id === formData.billToImporterId) || null;
+  })();
+
+  const filteredBillToOptions = (() => {
+    if (!billToSearch.trim()) return allImporters;
+    const term = billToSearch.toLowerCase();
+    return allImporters.filter(i =>
+      i.name.toLowerCase().includes(term) ||
+      i.code.toLowerCase().includes(term) ||
+      i.identificationNumber.toLowerCase().includes(term)
+    );
+  })();
+
+  const handleBillToSelect = (imp: Importer) => {
+    setFormData(prev => prev ? { ...prev, billToImporterId: imp.id } : null);
+    setBillToSearch('');
+    setIsBillToOpen(false);
+  };
+
+  const handleBillToReset = () => {
+    setFormData(prev => prev ? { ...prev, billToImporterId: undefined } : null);
+    setBillToSearch('');
+    setIsBillToOpen(false);
+  };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
@@ -47,6 +89,7 @@ const AccountingModal: React.FC<AccountingModalProps> = ({ isOpen, onClose, impo
     const newEmailObj: AccountingEmail = {
       id: Date.now().toString(),
       email: newEmail.trim(),
+      isActive: true,
     };
 
     setFormData((prev) => {
@@ -69,11 +112,33 @@ const AccountingModal: React.FC<AccountingModalProps> = ({ isOpen, onClose, impo
     });
   };
 
+  const handleToggleEmail = (idToToggle: string) => {
+    setFormData((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        accountingEmails: prev.accountingEmails.map((e) =>
+          e.id === idToToggle ? { ...e, isActive: !e.isActive } : e
+        ),
+      };
+    });
+  };
+
   const handleSave = () => {
     if (formData) {
-      onSave(formData);
+      onSave(withNotificationStyleDefault(formData));
       onClose();
     }
+  };
+
+  const handleNotificationStyleChange = (option: 1 | 2 | 3) => {
+    setFormData((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        notificacaionstyleoption: option,
+      };
+    });
   };
 
   return (
@@ -165,6 +230,92 @@ const AccountingModal: React.FC<AccountingModalProps> = ({ isOpen, onClose, impo
               Configuración de Facturación
             </h3>
 
+            {/* Bill To - Searchable Select */}
+            <div className="relative">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Bill To (Facturar a)
+              </label>
+              <div
+                onClick={() => setIsBillToOpen(!isBillToOpen)}
+                className={`flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer shadow-sm transition-all ${
+                  isBillToOpen ? 'border-2 border-[#7034d5] ring-2 ring-[#7034d5]/20' : 'border-gray-300 hover:border-gray-400'
+                }`}
+              >
+                <div className="flex items-center gap-2 overflow-hidden">
+                  <User className="w-4 h-4 text-[#7034d5] flex-shrink-0" />
+                  {selectedBillTo ? (
+                    <span className="text-sm truncate">
+                      <span className="font-mono font-bold text-[#0284c7]">{selectedBillTo.code}</span>
+                      <span className="text-gray-400"> — </span>
+                      <span className="text-gray-900">{selectedBillTo.name}</span>
+                    </span>
+                  ) : (
+                    <span className="text-sm truncate">
+                      <span className="font-mono font-bold text-[#0284c7]">{formData.code}</span>
+                      <span className="text-gray-400"> — </span>
+                      <span className="text-gray-900">{formData.name}</span>
+                      <span className="text-gray-400 italic ml-1.5">(mismo cliente)</span>
+                    </span>
+                  )}
+                </div>
+                <ChevronDown className={`w-4 h-4 text-gray-500 flex-shrink-0 transition-transform ${isBillToOpen ? 'rotate-180' : ''}`} />
+              </div>
+
+              {/* Dropdown */}
+              {isBillToOpen && (
+                <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl z-50 overflow-hidden">
+                  {/* Search */}
+                  <div className="p-2 border-b border-gray-100">
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+                      <input
+                        type="text"
+                        value={billToSearch}
+                        onChange={(e) => setBillToSearch(e.target.value)}
+                        placeholder="Buscar por código, nombre o NIT..."
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full pl-8 pr-3 py-1.5 text-xs border border-gray-200 rounded-md outline-none focus:ring-1 focus:ring-[#7034d5]"
+                      />
+                    </div>
+                  </div>
+                  {/* Self option */}
+                  <div
+                    onClick={(e) => { e.stopPropagation(); handleBillToReset(); }}
+                    className={`px-3 py-2 cursor-pointer text-xs border-b border-gray-100 flex items-center gap-1.5 hover:bg-[#7034d5]/5 ${
+                      !formData.billToImporterId ? 'bg-[#7034d5]/5' : ''
+                    }`}
+                  >
+                    <span className="font-mono font-bold text-[#0284c7]">{formData.code}</span>
+                    <span className="text-gray-400">—</span>
+                    <span className="text-gray-900">{formData.name}</span>
+                    <span className="text-emerald-600 italic text-[0.65rem] ml-auto">(mismo cliente)</span>
+                  </div>
+                  {/* Options */}
+                  <div className="max-h-[144px] overflow-y-auto">
+                    {filteredBillToOptions.filter(i => i.id !== formData.id).map(imp => (
+                      <div
+                        key={imp.id}
+                        onClick={(e) => { e.stopPropagation(); handleBillToSelect(imp); }}
+                        className={`px-3 py-2 cursor-pointer text-xs flex items-center gap-1.5 hover:bg-[#7034d5]/5 border-b border-gray-50 ${
+                          formData.billToImporterId === imp.id ? 'bg-[#7034d5]/5' : ''
+                        }`}
+                      >
+                        <span className="font-mono font-bold text-[#0284c7]">{imp.code}</span>
+                        <span className="text-gray-400">—</span>
+                        <span className="text-gray-900 truncate">{imp.name}</span>
+                      </div>
+                    ))}
+                    {filteredBillToOptions.filter(i => i.id !== formData.id).length === 0 && (
+                      <div className="p-4 text-center text-gray-400 text-xs">Sin resultados</div>
+                    )}
+                  </div>
+                </div>
+              )}
+              <p className="mt-1 text-xs text-gray-500">
+                Cliente al que se facturará. Por defecto es el mismo cliente.
+              </p>
+            </div>
+
             {/* New Field: Billing ID */}
             <div>
                 <label htmlFor="billingIdentificationNumber" className="block text-sm font-medium text-gray-700 mb-1">
@@ -205,13 +356,56 @@ const AccountingModal: React.FC<AccountingModalProps> = ({ isOpen, onClose, impo
               </label>
             </div>
 
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Estilo de Notificaciones
+              </label>
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleNotificationStyleChange(1)}
+                  className={`text-left p-2.5 rounded-lg transition-all border min-h-11 ${formData.notificacaionstyleoption === 1 ? 'border-[#7034d5] ring-1 ring-inset ring-[#7034d5] bg-[#7034d5]/5' : 'border-gray-300 bg-white hover:border-[#7034d5]/40'}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`shrink-0 inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${formData.notificacaionstyleoption === 1 ? 'bg-[#7034d5] text-white' : 'bg-[#7034d5]/10 text-[#7034d5]'}`}>1</span>
+                    <span className="text-[13px] leading-tight font-semibold text-gray-900">FACTURA + MAWB</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNotificationStyleChange(2)}
+                  className={`text-left p-2.5 rounded-lg transition-all border min-h-11 ${formData.notificacaionstyleoption === 2 ? 'border-[#7034d5] ring-1 ring-inset ring-[#7034d5] bg-[#7034d5]/5' : 'border-gray-300 bg-white hover:border-[#7034d5]/40'}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`shrink-0 inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${formData.notificacaionstyleoption === 2 ? 'bg-[#7034d5] text-white' : 'bg-[#7034d5]/10 text-[#7034d5]'}`}>2</span>
+                    <span className="text-[13px] leading-tight font-semibold text-gray-900">FACTURA + MAWB + HAWBS + CONSOLIDADO</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNotificationStyleChange(3)}
+                  className={`text-left p-2.5 rounded-lg transition-all border min-h-11 ${formData.notificacaionstyleoption === 3 ? 'border-[#7034d5] ring-1 ring-inset ring-[#7034d5] bg-[#7034d5]/5' : 'border-gray-300 bg-white hover:border-[#7034d5]/40'}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`shrink-0 inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${formData.notificacaionstyleoption === 3 ? 'bg-[#7034d5] text-white' : 'bg-[#7034d5]/10 text-[#7034d5]'}`}>3</span>
+                    <span className="text-[13px] leading-tight font-semibold text-gray-900">FACTURA + MAWB + CONSOLIDADO</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
             {/* Email Management */}
             <div>
               <label className="flex items-center justify-between text-sm font-medium text-gray-700 mb-2">
                 <span>Correos para Facturas y Notificaciones</span>
-                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200">
-                   {formData.accountingEmails.length}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+                    {formData.accountingEmails.filter(e => e.isActive).length} activos
+                  </span>
+                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200">
+                    {formData.accountingEmails.length} total
+                  </span>
+                </div>
               </label>
               
               <div className="space-y-3">
@@ -224,15 +418,32 @@ const AccountingModal: React.FC<AccountingModalProps> = ({ isOpen, onClose, impo
                     )}
                     
                     {formData.accountingEmails.map((item) => (
-                        <div key={item.id} className="flex items-center justify-between bg-white border border-gray-200 px-3 py-2.5 rounded-lg group hover:border-[#7034d5]/50 hover:shadow-sm transition-all">
-                        <span className="text-sm text-gray-700 font-medium">{item.email}</span>
-                        <button 
-                            onClick={() => handleRemoveEmail(item.id)}
-                            className="text-gray-400 hover:text-red-500 p-1.5 hover:bg-red-50 rounded-md transition-colors"
-                            title="Eliminar correo"
-                        >
-                            <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div key={item.id} className={`flex items-center justify-between px-3 py-2.5 rounded-lg group transition-all ${
+                          item.isActive 
+                            ? 'bg-white border border-gray-200 hover:border-[#7034d5]/50 hover:shadow-sm' 
+                            : 'bg-gray-100/80 border border-dashed border-gray-300 opacity-60'
+                        }`}>
+                        <span className={`text-sm font-medium ${item.isActive ? 'text-gray-700' : 'text-gray-400 line-through'}`}>{item.email}</span>
+                        <div className="flex items-center gap-1">
+                          <button 
+                              onClick={() => handleToggleEmail(item.id)}
+                              className={`p-1.5 rounded-md transition-colors ${
+                                item.isActive 
+                                  ? 'text-emerald-500 hover:text-amber-500 hover:bg-amber-50' 
+                                  : 'text-gray-400 hover:text-emerald-500 hover:bg-emerald-50'
+                              }`}
+                              title={item.isActive ? 'Desactivar correo' : 'Activar correo'}
+                          >
+                              {item.isActive ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
+                          </button>
+                          <button 
+                              onClick={() => handleRemoveEmail(item.id)}
+                              className="text-gray-400 hover:text-red-500 p-1.5 hover:bg-red-50 rounded-md transition-colors"
+                              title="Eliminar correo"
+                          >
+                              <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                         </div>
                     ))}
                 </div>

@@ -6,9 +6,10 @@
  */
 
 import './webcomponent'; // Registra el web component y expone window.ImporterAccountingWidget
+import type { Importer } from './types';
 
 // Datos de prueba - Estructura JSON que debe pasarse al widget
-const mockImporters = [
+const mockImporters: Importer[] = [
   {
     id: 'IMP-1',
     code: 'CLT-1000',
@@ -16,7 +17,8 @@ const mockImporters = [
     name: 'Importadora Global 1 S.A.S',
     address: 'Calle 10 # 45-20, Zona Franca',
     billingIdentificationNumber: '900.456.100-0',
-    accountingEmails: [{ id: 'm-0', email: 'facturacion@imp1.com' }],
+    notificacaionstyleoption: 1,
+    accountingEmails: [{ id: 'm-0', email: 'facturacion@imp1.com', isActive: true }],
     isBlocked: false
   },
   {
@@ -26,7 +28,8 @@ const mockImporters = [
     name: 'Importadora Global 2 S.A.S',
     address: 'Calle 11 # 45-21, Zona Franca',
     billingIdentificationNumber: '900.456.101-1',
-    accountingEmails: [{ id: 'm-1', email: 'facturacion@imp2.com' }],
+    notificacaionstyleoption: 1,
+    accountingEmails: [{ id: 'm-1', email: 'facturacion@imp2.com', isActive: true }],
     isBlocked: false
   },
   {
@@ -36,6 +39,7 @@ const mockImporters = [
     name: 'Importadora Global 3 S.A.S',
     address: 'Calle 12 # 45-22, Zona Franca',
     billingIdentificationNumber: '800.111.222-3',
+    notificacaionstyleoption: 3,
     accountingEmails: [],
     isBlocked: false
   },
@@ -46,7 +50,8 @@ const mockImporters = [
     name: 'Importadora Global 4 S.A.S',
     address: 'Calle 13 # 45-23, Zona Franca',
     billingIdentificationNumber: '900.456.103-3',
-    accountingEmails: [{ id: 'm-3', email: 'facturacion@imp4.com' }],
+    notificacaionstyleoption: 1,
+    accountingEmails: [{ id: 'm-3', email: 'facturacion@imp4.com', isActive: true }],
     isBlocked: false
   },
   {
@@ -56,7 +61,8 @@ const mockImporters = [
     name: 'Importadora Bloqueada S.A.S',
     address: 'Calle 14 # 45-24, Zona Franca',
     billingIdentificationNumber: '900.456.104-4',
-    accountingEmails: [{ id: 'm-4', email: 'facturacion@imp5.com' }],
+    notificacaionstyleoption: 2,
+    accountingEmails: [{ id: 'm-4', email: 'facturacion@imp5.com', isActive: true }],
     isBlocked: true
   }
 ];

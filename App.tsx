@@ -105,6 +105,7 @@ const App: React.FC = () => {
         isOpen={isEditModalOpen}
         onClose={handleEditClose}
         importer={selectedImporter}
+        allImporters={importers}
         onSave={handleSaveChanges}
       />
     </div>

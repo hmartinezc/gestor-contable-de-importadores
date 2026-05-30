@@ -132,3 +132,27 @@ export function IconSave({ className = '', size = 20, style }: IconProps): JSX.E
     </svg>
   );
 }
+
+export function IconToggleLeft({ className = '', size = 20, style }: IconProps): JSX.Element {
+  return (
+    <svg className={className} width={size} height={size} style={style} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect width="20" height="12" x="2" y="6" rx="6"/><circle cx="8" cy="12" r="2"/>
+    </svg>
+  );
+}
+
+export function IconToggleRight({ className = '', size = 20, style }: IconProps): JSX.Element {
+  return (
+    <svg className={className} width={size} height={size} style={style} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect width="20" height="12" x="2" y="6" rx="6"/><circle cx="16" cy="12" r="2"/>
+    </svg>
+  );
+}
+
+export function IconChevronDown({ className = '', size = 20, style }: IconProps): JSX.Element {
+  return (
+    <svg className={className} width={size} height={size} style={style} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m6 9 6 6 6-6"/>
+    </svg>
+  );
+}

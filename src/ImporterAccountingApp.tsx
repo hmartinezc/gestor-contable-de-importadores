@@ -5,13 +5,25 @@
  */
 
 import { h, Fragment } from 'preact';
-import { useState, useMemo } from 'preact/hooks';
+import { useState, useMemo, useEffect } from 'preact/hooks';
 import { Importer, ImporterAccountingAppProps, AccountingEmail } from './types';
 import {
   IconX, IconUsers, IconSearch, IconMail, IconShieldAlert,
   IconCheckCircle, IconEdit2, IconUser, IconHash, IconFileText,
-  IconBuilding2, IconCreditCard, IconPlus, IconTrash2, IconSave
+  IconBuilding2, IconCreditCard, IconPlus, IconTrash2, IconSave,
+  IconToggleLeft, IconToggleRight, IconChevronDown
 } from './icons';
+
+function normalizeNotificacaionstyleoption(value: unknown): 1 | 2 | 3 {
+  return value === 2 || value === 3 ? value : 1;
+}
+
+function withNotificationStyleDefault(importer: Importer): Importer {
+  return {
+    ...importer,
+    notificacaionstyleoption: normalizeNotificacaionstyleoption(importer.notificacaionstyleoption),
+  };
+}
 
 export function ImporterAccountingApp({
   importers,
@@ -44,7 +56,7 @@ export function ImporterAccountingApp({
   }, [importers, searchTerm]);
 
   const handleEditClick = (importer: Importer) => {
-    setSelectedImporter(JSON.parse(JSON.stringify(importer))); // Deep copy
+    setSelectedImporter(withNotificationStyleDefault(JSON.parse(JSON.stringify(importer)))); // Deep copy
     setIsEditModalOpen(true);
   };
 
@@ -77,6 +89,7 @@ export function ImporterAccountingApp({
       {isEditModalOpen && selectedImporter && (
         <EditModal
           importer={selectedImporter}
+          allImporters={importers}
           onClose={handleEditClose}
           onSave={handleSaveChanges}
         />
@@ -252,7 +265,7 @@ function ListModal({ isOpen, onClose, importers, stats, searchTerm, onSearchChan
                             <IconMail size={16} className="text-primary" />
                           </div>
                           <div>
-                            <span style={{ fontWeight: 500, color: '#7034d5', fontSize: '0.75rem' }}>{importer.accountingEmails.length} configurados</span>
+                            <span style={{ fontWeight: 500, color: '#7034d5', fontSize: '0.75rem' }}>{importer.accountingEmails.filter(e => e.isActive).length} activos / {importer.accountingEmails.length} total</span>
                             <span style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{importer.accountingEmails[0].email}</span>
                           </div>
                         </div>
@@ -297,13 +310,45 @@ function ListModal({ isOpen, onClose, importers, stats, searchTerm, onSearchChan
 
 interface EditModalProps {
   importer: Importer;
+  allImporters: Importer[];
   onClose: () => void;
   onSave: (importer: Importer) => void;
 }
 
-function EditModal({ importer, onClose, onSave }: EditModalProps) {
-  const [formData, setFormData] = useState<Importer>(importer);
+function EditModal({ importer, allImporters, onClose, onSave }: EditModalProps) {
+  const [formData, setFormData] = useState<Importer>(withNotificationStyleDefault(importer));
   const [newEmail, setNewEmail] = useState('');
+  const [billToSearch, setBillToSearch] = useState('');
+  const [isBillToOpen, setIsBillToOpen] = useState(false);
+
+  // Resolve the selected Bill To importer for display
+  const selectedBillTo = useMemo(() => {
+    if (!formData.billToImporterId || formData.billToImporterId === formData.id) return null;
+    return allImporters.find(i => i.id === formData.billToImporterId) || null;
+  }, [formData.billToImporterId, formData.id, allImporters]);
+
+  // Filter importers for Bill To dropdown
+  const filteredBillToOptions = useMemo(() => {
+    if (!billToSearch.trim()) return allImporters;
+    const term = billToSearch.toLowerCase();
+    return allImporters.filter(i =>
+      i.name.toLowerCase().includes(term) ||
+      i.code.toLowerCase().includes(term) ||
+      i.identificationNumber.toLowerCase().includes(term)
+    );
+  }, [allImporters, billToSearch]);
+
+  const handleBillToSelect = (imp: Importer) => {
+    setFormData(prev => ({ ...prev, billToImporterId: imp.id }));
+    setBillToSearch('');
+    setIsBillToOpen(false);
+  };
+
+  const handleBillToReset = () => {
+    setFormData(prev => ({ ...prev, billToImporterId: undefined }));
+    setBillToSearch('');
+    setIsBillToOpen(false);
+  };
 
   const handleInputChange = (e: Event) => {
     const target = e.target as HTMLInputElement;
@@ -327,6 +372,7 @@ function EditModal({ importer, onClose, onSave }: EditModalProps) {
     const newEmailObj: AccountingEmail = {
       id: Date.now().toString(),
       email: newEmail.trim(),
+      isActive: true,
     };
 
     setFormData((prev) => ({
@@ -343,8 +389,24 @@ function EditModal({ importer, onClose, onSave }: EditModalProps) {
     }));
   };
 
+  const handleToggleEmail = (idToToggle: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      accountingEmails: prev.accountingEmails.map((e) =>
+        e.id === idToToggle ? { ...e, isActive: !e.isActive } : e
+      ),
+    }));
+  };
+
   const handleSave = () => {
-    onSave(formData);
+    onSave(withNotificationStyleDefault(formData));
+  };
+
+  const handleNotificationStyleChange = (option: 1 | 2 | 3) => {
+    setFormData((prev) => ({
+      ...prev,
+      notificacaionstyleoption: option,
+    }));
   };
 
   return (
@@ -426,6 +488,121 @@ function EditModal({ importer, onClose, onSave }: EditModalProps) {
               Configuración de Facturación
             </h3>
 
+            {/* Bill To - Searchable Select */}
+            <div style={{ marginBottom: '1.5rem', position: 'relative' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, color: '#374151', marginBottom: '0.25rem' }}>
+                Bill To (Facturar a)
+              </label>
+              <div
+                onClick={() => setIsBillToOpen(!isBillToOpen)}
+                style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  padding: '0.625rem 0.75rem', borderRadius: '0.5rem',
+                  border: isBillToOpen ? '2px solid #7034d5' : '1px solid #d1d5db',
+                  backgroundColor: 'white', cursor: 'pointer', fontSize: '0.875rem',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflow: 'hidden' }}>
+                  <IconUser size={16} style={{ color: '#7034d5', flexShrink: 0 }} />
+                  {selectedBillTo ? (
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7' }}>{selectedBillTo.code}</span>
+                      <span style={{ color: '#6b7280' }}> — </span>
+                      <span style={{ color: '#111827' }}>{selectedBillTo.name}</span>
+                    </span>
+                  ) : (
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7' }}>{formData.code}</span>
+                      <span style={{ color: '#6b7280' }}> — </span>
+                      <span style={{ color: '#111827' }}>{formData.name}</span>
+                      <span style={{ color: '#9ca3af', fontStyle: 'italic', marginLeft: '0.375rem' }}>(mismo cliente)</span>
+                    </span>
+                  )}
+                </div>
+                <IconChevronDown size={16} style={{ color: '#6b7280', flexShrink: 0, transform: isBillToOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+              </div>
+
+              {/* Dropdown */}
+              {isBillToOpen && (
+                <Fragment>
+                  {/* Invisible backdrop to close dropdown */}
+                  <div
+                    onClick={(e) => { e.stopPropagation(); setIsBillToOpen(false); setBillToSearch(''); }}
+                    style={{ position: 'fixed', inset: 0, zIndex: 49 }}
+                  />
+                  <div style={{
+                    position: 'absolute', left: 0, right: 0, top: '100%', marginTop: '0.25rem',
+                    backgroundColor: 'white', border: '1px solid #e5e7eb', borderRadius: '0.5rem',
+                    boxShadow: '0 10px 25px rgba(0,0,0,0.15)', zIndex: 50, overflow: 'hidden'
+                  }}>
+                  {/* Search input */}
+                  <div style={{ padding: '0.5rem', borderBottom: '1px solid #f3f4f6' }}>
+                    <div style={{ position: 'relative' }}>
+                      <IconSearch size={14} style={{ position: 'absolute', left: '0.625rem', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
+                      <input
+                        type="text"
+                        value={billToSearch}
+                        onInput={(e) => setBillToSearch((e.target as HTMLInputElement).value)}
+                        placeholder="Buscar por código, nombre o NIT..."
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          width: '100%', padding: '0.5rem 0.5rem 0.5rem 2rem', fontSize: '0.8rem',
+                          border: '1px solid #e5e7eb', borderRadius: '0.375rem', outline: 'none', boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+                  </div>
+                  {/* Reset to self option */}
+                  <div
+                    onClick={(e) => { e.stopPropagation(); handleBillToReset(); }}
+                    style={{
+                      padding: '0.5rem 0.75rem', cursor: 'pointer', fontSize: '0.8rem',
+                      backgroundColor: !formData.billToImporterId ? '#f5f3ff' : 'transparent',
+                      borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '0.375rem'
+                    }}
+                    onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.backgroundColor = '#f5f3ff'; }}
+                    onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.backgroundColor = !formData.billToImporterId ? '#f5f3ff' : 'transparent'; }}
+                  >
+                    <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7' }}>{formData.code}</span>
+                    <span style={{ color: '#6b7280' }}>—</span>
+                    <span style={{ color: '#111827' }}>{formData.name}</span>
+                    <span style={{ color: '#059669', fontStyle: 'italic', fontSize: '0.7rem', marginLeft: 'auto' }}>(mismo cliente)</span>
+                  </div>
+                  {/* Options list */}
+                  <div style={{ maxHeight: '144px', overflowY: 'auto' }}>
+                    {filteredBillToOptions.filter(i => i.id !== formData.id).map(imp => (
+                      <div
+                        key={imp.id}
+                        onClick={(e) => { e.stopPropagation(); handleBillToSelect(imp); }}
+                        style={{
+                          padding: '0.5rem 0.75rem', cursor: 'pointer', fontSize: '0.8rem',
+                          display: 'flex', alignItems: 'center', gap: '0.375rem',
+                          backgroundColor: formData.billToImporterId === imp.id ? '#f5f3ff' : 'transparent',
+                          borderBottom: '1px solid #f9fafb'
+                        }}
+                        onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.backgroundColor = '#f5f3ff'; }}
+                        onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.backgroundColor = formData.billToImporterId === imp.id ? '#f5f3ff' : 'transparent'; }}
+                      >
+                        <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7' }}>{imp.code}</span>
+                        <span style={{ color: '#6b7280' }}>—</span>
+                        <span style={{ color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{imp.name}</span>
+                      </div>
+                    ))}
+                    {filteredBillToOptions.filter(i => i.id !== formData.id).length === 0 && (
+                      <div style={{ padding: '1rem', textAlign: 'center', color: '#9ca3af', fontSize: '0.8rem' }}>
+                        Sin resultados
+                      </div>
+                    )}
+                  </div>
+                </div>
+                </Fragment>
+              )}
+              <p style={{ marginTop: '0.25rem', fontSize: '0.75rem', color: '#6b7280' }}>
+                Cliente al que se facturará. Por defecto es el mismo cliente.
+              </p>
+            </div>
+
             {/* Billing ID */}
             <div style={{ marginBottom: '1.5rem' }}>
               <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, color: '#374151', marginBottom: '0.25rem' }}>
@@ -467,11 +644,82 @@ function EditModal({ importer, onClose, onSave }: EditModalProps) {
               </label>
             </div>
 
+            <div style={{ marginBottom: '1.5rem' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, color: '#374151', marginBottom: '0.5rem' }}>
+                Estilo de Notificaciones
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  onClick={() => handleNotificationStyleChange(1)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '0.625rem',
+                    borderRadius: '0.5rem',
+                    border: '1px solid',
+                    borderColor: formData.notificacaionstyleoption === 1 ? '#7034d5' : '#d1d5db',
+                    backgroundColor: formData.notificacaionstyleoption === 1 ? '#f5f3ff' : '#ffffff',
+                    cursor: 'pointer',
+                    boxShadow: formData.notificacaionstyleoption === 1 ? '0 0 0 1px #7034d5 inset' : 'none',
+                    minHeight: '2.75rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span style={{ flex: '0 0 auto', width: '1.25rem', height: '1.25rem', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.6875rem', fontWeight: 700, color: formData.notificacaionstyleoption === 1 ? '#ffffff' : '#7034d5', backgroundColor: formData.notificacaionstyleoption === 1 ? '#7034d5' : '#ede9fe' }}>1</span>
+                    <span style={{ fontSize: '0.8125rem', lineHeight: 1.25, fontWeight: 600, color: '#111827' }}>FACTURA + MAWB</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNotificationStyleChange(2)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '0.625rem',
+                    borderRadius: '0.5rem',
+                    border: '1px solid',
+                    borderColor: formData.notificacaionstyleoption === 2 ? '#7034d5' : '#d1d5db',
+                    backgroundColor: formData.notificacaionstyleoption === 2 ? '#f5f3ff' : '#ffffff',
+                    cursor: 'pointer',
+                    boxShadow: formData.notificacaionstyleoption === 2 ? '0 0 0 1px #7034d5 inset' : 'none',
+                    minHeight: '2.75rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span style={{ flex: '0 0 auto', width: '1.25rem', height: '1.25rem', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.6875rem', fontWeight: 700, color: formData.notificacaionstyleoption === 2 ? '#ffffff' : '#7034d5', backgroundColor: formData.notificacaionstyleoption === 2 ? '#7034d5' : '#ede9fe' }}>2</span>
+                    <span style={{ fontSize: '0.8125rem', lineHeight: 1.25, fontWeight: 600, color: '#111827' }}>FACTURA + MAWB + HAWBS + CONSOLIDADO</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNotificationStyleChange(3)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '0.625rem',
+                    borderRadius: '0.5rem',
+                    border: '1px solid',
+                    borderColor: formData.notificacaionstyleoption === 3 ? '#7034d5' : '#d1d5db',
+                    backgroundColor: formData.notificacaionstyleoption === 3 ? '#f5f3ff' : '#ffffff',
+                    cursor: 'pointer',
+                    boxShadow: formData.notificacaionstyleoption === 3 ? '0 0 0 1px #7034d5 inset' : 'none',
+                    minHeight: '2.75rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span style={{ flex: '0 0 auto', width: '1.25rem', height: '1.25rem', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.6875rem', fontWeight: 700, color: formData.notificacaionstyleoption === 3 ? '#ffffff' : '#7034d5', backgroundColor: formData.notificacaionstyleoption === 3 ? '#7034d5' : '#ede9fe' }}>3</span>
+                    <span style={{ fontSize: '0.8125rem', lineHeight: 1.25, fontWeight: 600, color: '#111827' }}>FACTURA + MAWB + CONSOLIDADO</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
             {/* Email Management */}
             <div>
               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.875rem', fontWeight: 500, color: '#374151', marginBottom: '0.5rem' }}>
                 <span>Correos para Facturas y Notificaciones</span>
-                <span class="badge badge-neutral">{formData.accountingEmails.length}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+                  <span class="badge badge-success" style={{ fontSize: '0.7rem' }}>{formData.accountingEmails.filter(e => e.isActive).length} activos</span>
+                  <span class="badge badge-neutral">{formData.accountingEmails.length} total</span>
+                </div>
               </label>
 
               {/* Lista de emails */}
@@ -483,15 +731,32 @@ function EditModal({ importer, onClose, onSave }: EditModalProps) {
                 )}
 
                 {formData.accountingEmails.map((item) => (
-                  <div key={item.id} class="email-item">
-                    <span style={{ fontSize: '0.875rem', color: '#374151', fontWeight: 500 }}>{item.email}</span>
-                    <button
-                      onClick={() => handleRemoveEmail(item.id)}
-                      class="btn btn-icon btn-danger-icon"
-                      title="Eliminar correo"
-                    >
-                      <IconTrash2 size={16} />
-                    </button>
+                  <div key={item.id} class={`email-item ${!item.isActive ? 'email-item-inactive' : ''}`}
+                    style={!item.isActive ? { opacity: 0.55, borderStyle: 'dashed', backgroundColor: '#f3f4f6' } : {}}
+                  >
+                    <span style={{
+                      fontSize: '0.875rem',
+                      color: item.isActive ? '#374151' : '#9ca3af',
+                      fontWeight: 500,
+                      textDecoration: item.isActive ? 'none' : 'line-through'
+                    }}>{item.email}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.125rem' }}>
+                      <button
+                        onClick={() => handleToggleEmail(item.id)}
+                        class="btn btn-icon"
+                        title={item.isActive ? 'Desactivar correo' : 'Activar correo'}
+                        style={{ color: item.isActive ? '#059669' : '#9ca3af' }}
+                      >
+                        {item.isActive ? <IconToggleRight size={20} /> : <IconToggleLeft size={20} />}
+                      </button>
+                      <button
+                        onClick={() => handleRemoveEmail(item.id)}
+                        class="btn btn-icon btn-danger-icon"
+                        title="Eliminar correo"
+                      >
+                        <IconTrash2 size={16} />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

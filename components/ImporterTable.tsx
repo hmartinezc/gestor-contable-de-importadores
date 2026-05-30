@@ -71,7 +71,9 @@ const ImporterTable: React.FC<ImporterTableProps> = ({ importers, onEdit, classN
                             <Mail className="w-4 h-4 text-[#7034d5]" />
                         </div>
                         <div className="flex flex-col">
-                            <span className="font-medium text-[#7034d5] text-xs">{importer.accountingEmails.length} configurados</span>
+                            <span className="font-medium text-[#7034d5] text-xs">
+                              {importer.accountingEmails.filter(e => e.isActive).length} activos / {importer.accountingEmails.length} total
+                            </span>
                             <span className="text-xs text-gray-400 truncate max-w-[150px]">{importer.accountingEmails[0].email}</span>
                         </div>
                      </div>

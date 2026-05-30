@@ -134,6 +134,7 @@ interface Importer {
   name: string;
   address: string;
   billingIdentificationNumber?: string;  // ID para facturación (opcional)
+  notificacaionstyleoption: 1 | 2 | 3;   // 1=FACTURA+MAWB, 2=FACTURA+MAWB+HAWBS+CONSOLIDADO, 3=FACTURA+MAWB+CONSOLIDADO
   accountingEmails: AccountingEmail[];   // Lista de correos
   isBlocked: boolean;                    // Estado bloqueado
 }

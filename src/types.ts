@@ -5,6 +5,7 @@
 export interface AccountingEmail {
   id: string;
   email: string;
+  isActive: boolean;
 }
 
 export interface Importer {
@@ -16,7 +17,9 @@ export interface Importer {
   address: string;
   
   // Campos específicos de contabilidad (Editables)
+  billToImporterId?: string; // ID de otro importador al cual facturar (si es diferente)
   billingIdentificationNumber?: string;
+  notificacaionstyleoption: 1 | 2 | 3;
   accountingEmails: AccountingEmail[];
   isBlocked: boolean;
 }

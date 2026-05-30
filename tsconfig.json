@@ -34,5 +34,5 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/**/*", "*.ts", "*.tsx"]
+  "include": ["src/**/*", "vite.config.ts", "vite.embed.config.ts"]
 }

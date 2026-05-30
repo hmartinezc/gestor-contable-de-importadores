@@ -9,7 +9,8 @@ export const generateMockImporters = (): Importer[] => {
     address: `Calle ${i + 10} # 45-${i + 20}, Zona Franca`,
     // Algunos tienen NIT de facturación diferente, otros usan el principal (undefined)
     billingIdentificationNumber: i === 2 ? `800.111.222-3` : (i === 5 ? `801.222.333-4` : (i % 3 === 0 ? undefined : undefined)),
-    accountingEmails: i % 3 !== 0 ? [{ id: `m-${i}`, email: `facturacion@imp${i+1}.com` }] : [], // Some have emails, some don't
+    notificacaionstyleoption: ((i % 3) + 1) as 1 | 2 | 3,
+    accountingEmails: i % 3 !== 0 ? [{ id: `m-${i}`, email: `facturacion@imp${i+1}.com`, isActive: true }] : [], // Some have emails, some don't
     isBlocked: i === 4 || i === 12 || i === 20, // Mark a few as blocked
   }));
 };
